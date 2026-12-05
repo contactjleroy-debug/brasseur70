@@ -286,7 +286,7 @@ h2.hot{color:#ff6a3d}
 </svg></h1>
     <p class="intro">Slalome en monoroue entre les voitures, camions, motos, vélos et trottinettes, et ramasse les oignons. Les feux rouges ? Grille-les.</p>
     <div class="tips"><span>← → ou glisse le doigt</span><span>Plus vite tous les 500 m</span></div>
-    <div class="qrow"><button class="qbtn" id="whoBtn" type="button">Joueur</button><button class="qbtn" id="qBtn" type="button" aria-label="Qualité graphique">⚙ Ultra</button></div>
+    <div class="qrow"><button class="qbtn" id="whoBtn" type="button">Joueur</button></div>
     <p class="badge" id="bestMenu"></p>
     <button class="play main" id="go">Jouer</button>
     <button class="play alt" id="shopM">Boutique <span class="bk"></span></button>
@@ -363,7 +363,7 @@ const T = THREE;
 const LANE = 3.3, PARK = 2.2, ROAD_W = LANE * 3 + PARK * 2, CURB_X = ROAD_W / 2, SIDE_W = 3.5, SW_Y = .12, TILE = 13;
 const SW_X0 = CURB_X + .1, FRONT_X = SW_X0 + SIDE_W;
 const SCALE = 2, V0 = 72, STEP = 5, VMAX = 150, SPAWN_Z = -300, CURVE = .001, RP = 11.2, RK = .5;
-const RING_V = 18.5, STAR_T = 8, SUPER_EVERY = 600, superNext = d => d + 600 > 2000 ? d + 900 : d + 600, BLINK_T = 2.1, MOVE_T = 1.2;
+const RING_V = 18.5, STAR_T = 8, SUPER_EVERY = 660, superNext = d => d + 660 > 2000 ? d + 990 : d + 660, BLINK_T = 2.1, MOVE_T = 1.2;
 const VEL = { car: 21, moto: 21, truck: 16, bike: 6.5, scooter: 7 };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lin = h => new T.Color(h).convertSRGBToLinear();
@@ -390,7 +390,7 @@ const renamedAt = {};
 function newPid(n) { let k = ckey(n), j = 2; const base = k; while (pids.includes(k)) k = base + j++; return k; }
 function cfetch(url, opt = {}) { const ac = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ac && ac.abort(), 7000); return fetch(url, Object.assign({ cache: 'no-store' }, opt, ac ? { signal: ac.signal } : {})).finally(() => clearTimeout(to)); }
 const cnum = (v, max) => { v = +v; return isFinite(v) && v > 0 ? Math.min(max, Math.floor(v)) : 0; };
-function cleanRec(v) { if (!v || typeof v !== 'object' || typeof v.n !== 'string' || !v.n.trim()) return null; return { n: v.n.trim().slice(0, 14), b: cnum(v.b, 1e7), k: cnum(v.k, 1e7), m: cnum(v.m, 10), s: cnum(v.s, 8), p: v.p === true, t: cnum(v.t, 9e15) }; }
+function cleanRec(v) { if (!v || typeof v !== 'object' || typeof v.n !== 'string' || !v.n.trim()) return null; return { n: v.n.trim().slice(0, 14), b: cnum(v.b, 1e7), k: cnum(v.k, 1e7), m: cnum(v.m, 10), s: cnum(v.s, 9), p: v.p === true, t: cnum(v.t, 9e15) }; }
 async function cloudPull() {
   try {
     const r = await cfetch(CLOUD + '.json'); if (!r.ok) throw 0;
@@ -424,8 +424,8 @@ function cloudPush() {
 }
 function saveProfiles() { store.set('brasseur70-profiles', JSON.stringify(profiles)); store.set('brasseur70-pids', JSON.stringify(pids)); }
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
-const MULT_COST = [120, 200, 300, 450, 650, 900, 1200, 1550, 1950, 2400], SHIELD_COST = [250, 400, 600, 850, 1150, 1500, 1900, 2400];
-const multOf = l => 1 + l / 10, shieldOf = l => l ? l + 4 : 0; // bouclier de départ : 5 s au 1er niveau, +1 s par niveau, 12 s au max
+const MULT_COST = [150, 250, 380, 560, 800, 1100, 1500, 1950, 2450, 3000], SHIELD_COST = [300, 450, 650, 900, 1200, 1550, 1950, 2400, 2950];
+const multOf = l => 1 + l / 10, shieldOf = l => l ? l + 9 : 0; // bouclier de départ : 10 s au 1er niveau, +1 s par niveau, 18 s au max
 const fmt = n => Math.floor(n).toLocaleString('fr-FR') + ' m';
 const kmh = v => Math.round(v * 3.6 / SCALE);
 const sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
@@ -433,7 +433,7 @@ const sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 // ---------- rendu ----------
 // qualité : Ultra = résolution native de l'écran (sans MSAA, inutile à cette densité), Élevé = x2 + MSAA, Rapide = x1.25 + MSAA
 const QUAL = { ultra: { dpr: 3, aa: false, label: 'Ultra' }, haut: { dpr: 2, aa: true, label: 'Élevé' }, eco: { dpr: 1.25, aa: true, label: 'Rapide' } };
-let qual = store.get('brasseur70-q', 'ultra'); if (!QUAL[qual]) qual = 'ultra';
+const qual = 'ultra'; // qualité Ultra imposée à tout le monde
 const renderer = new T.WebGLRenderer({ antialias: QUAL[qual].aa, powerPreference: 'high-performance' });
 // plafond de pixels pour ne pas faire fondre une tablette ou un écran 4K (≈ la définition native d'un grand téléphone)
 const pixRatio = () => Math.max(1, Math.min(devicePixelRatio || 1, QUAL[qual].dpr, Math.sqrt(3.4e6 / Math.max(1, innerWidth * innerHeight))));
@@ -3526,6 +3526,55 @@ function initAudio() {
   ns.connect(A.windF).connect(A.wind).connect(master); ns.start();
   A.load = 0;
   initAmb(); loadScream();
+  setTimeout(() => { if (!A.boomB) A.boomB = makeBoom(); }, 400); // prépare l'explosion hors jeu pour ne pas figer la 1re
+}
+// ---- explosion réaliste : son de détonation généré une fois (claquement, souffle, onde grave, grondement, débris) ----
+function makeBoom() {
+  const sr = AC.sampleRate, len = Math.floor(sr * 3), buf = AC.createBuffer(2, len, sr);
+  const grains = []; for (let k = 0; k < 55; k++) { const t0 = .06 + Math.random() ** 2 * 1.8; grains.push([t0, .003 + Math.random() * .014, .5 * Math.exp(-t0 / .7) * (.4 + Math.random())]); }
+  let peak = 0; const ch = [buf.getChannelData(0), buf.getChannelData(1)];
+  let ph = 0; const sub = new Float32Array(len), hf = new Float32Array(len);
+  for (let i = 0; i < len; i++) { const t = i / sr, f = 24 + 52 * Math.exp(-t / .14); ph += 6.2832 * f / sr; sub[i] = Math.sin(ph) * Math.exp(-t / .55) * Math.min(1, t / .003) * 1.15; }
+  for (let c = 0; c < 2; c++) {
+    const d = ch[c]; let lp = 0, lp2 = 0, br = 0, hpS = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr, w = Math.random() * 2 - 1;
+      const crack = t < .03 ? w * (1 - t / .03) * 1.3 : 0;
+      const fc = 160 + 7000 * Math.exp(-t / .09), a = 1 - Math.exp(-6.2832 * fc / sr); lp += a * (w - lp); lp2 += a * (lp - lp2);
+      const body = lp2 * Math.exp(-t / .3) * Math.min(1, t / .002) * 2.6;
+      br = (br + .02 * w) / 1.02;
+      const roll = .55 + .45 * Math.sin(6.2832 * 2.7 * t + Math.sin(6.2832 * .6 * t) * 2.5 + c);
+      const rumble = br * 7 * Math.exp(-t / 1.15) * roll * Math.min(1, t / .05);
+      hpS += .25 * (w - hpS); hf[i] = w - hpS;
+      d[i] = crack + body + sub[i] + rumble;
+    }
+    // débris : petits impacts aigus éparpillés dans la seconde qui suit
+    for (const g of grains) { const a = Math.floor(g[0] * sr), L = Math.floor(g[1] * sr); for (let j = 0; j < L && a + j < len; j++) d[a + j] += hf[a + j] * g[2] * (1 - j / L); }
+    for (let i = 0; i < len; i++) {
+      const v = Math.tanh(d[i] * 1.25);
+      d[i] = v; if (Math.abs(v) > peak) peak = Math.abs(v);
+    }
+  }
+  const k = .97 / (peak || 1); for (const d of ch) for (let i = 0; i < len; i++) d[i] *= k;
+  return buf;
+}
+function playBoom() {
+  if (!AC) return;
+  const t = AC.currentTime; if (t - (A.boomT || 0) < .07) return; A.boomT = t;
+  if (!A.boomB) A.boomB = makeBoom();
+  if (!A.boomBus) {
+    // compresseur pour encaisser les explosions en chaîne sans saturer, échos courts sur les façades de la rue
+    const cp = AC.createDynamicsCompressor(); cp.threshold.value = -14; cp.knee.value = 8; cp.ratio.value = 5; cp.attack.value = .002; cp.release.value = .25;
+    const out = AC.createGain(); out.gain.value = 1.15; cp.connect(out).connect(master);
+    const dl = AC.createDelay(1), fb = AC.createGain(), ef = AC.createBiquadFilter(); dl.delayTime.value = .14; fb.gain.value = .32; ef.type = 'lowpass'; ef.frequency.value = 1400;
+    dl.connect(ef).connect(fb).connect(dl); fb.connect(cp);
+    A.boomBus = cp; A.boomEcho = dl;
+  }
+  const s = AC.createBufferSource(); s.buffer = A.boomB; s.playbackRate.value = rnd(.82, 1.06);
+  const g = AC.createGain(); g.gain.value = 1;
+  const e = AC.createGain(); e.gain.value = .35;
+  s.connect(g).connect(A.boomBus); g.connect(e).connect(A.boomEcho);
+  s.start(t); s.stop(t + 3.2);
 }
 function noiseHit({ dur = .3, type = 'bandpass', f0 = 1000, f1 = f0, q = 1, gain = .3, pan = 0, delay = 0 }) {
   if (!AC) return;
@@ -3581,19 +3630,14 @@ function setMute(m) {
 }
 
 Object.assign(sfx, {
-  horn() { tone(415, .4, 'square', .07); tone(523, .4, 'square', .05); },
-  honk(kind, pan) {
-    if (kind === 'truck') { tone(175, .75, 'sawtooth', .07); tone(220, .75, 'sawtooth', .06); tone(262, .75, 'sawtooth', .04); }
-    else if (kind === 'moto') { for (const d of [0, .16]) { tone(620, .12, 'square', .05, d); tone(780, .12, 'square', .04, d); } }
-    else if (kind === 'scooter') { for (const d of [0, .12, .24]) tone(1250, .08, 'sine', .05, d); }
-    else { const f = 380 + Math.random() * 80; tone(f, .16, 'square', .065); tone(f * 1.26, .16, 'square', .05); tone(f, .32, 'square', .065, .22); tone(f * 1.26, .32, 'square', .05, .22); }
-  },
+  horn() { if (!AC) return; const d = hornOut(rpan() * .6, .6); const f = rnd(390, 450); hornNote(d, f, .14); hornNote(d, f, .6, .22); },
+  honk(kind, pan) { if (!AC) return; honkV(kind, hornOut(pan, .62)); },
   bell() { for (const d of [0, .17]) { tone(2100, .28, 'sine', .1, d); tone(2950, .22, 'sine', .05, d); } },
   moto(pan) { tone(150, .7, 'sawtooth', .07, 0, 70); noiseHit({ dur: .6, type: 'bandpass', f0: 900, f1: 280, q: 1, gain: .3, pan }); },
   truck(pan, k) { noiseHit({ dur: 1, type: 'lowpass', f0: 650, f1: 140, q: .7, gain: .55 * k, pan }); tone(52, .8, 'sawtooth', .07); },
   scoot(pan) { tone(980, .45, 'sine', .04, 0, 720); noiseHit({ dur: .35, type: 'bandpass', f0: 1300, f1: 600, gain: .1, pan }); },
   round() { tone(523, .12, 'triangle', .1); tone(659, .12, 'triangle', .1, .1); tone(784, .2, 'triangle', .1, .2); },
-  boom() { noiseHit({ dur: 1.1, type: 'lowpass', f0: 1800, f1: 90, q: .5, gain: .9 }); noiseHit({ dur: .25, type: 'highpass', f0: 2500, f1: 5000, gain: .25 }); tone(70, .7, 'sine', .6, 0, 28); },
+  boom() { playBoom(); },
   thud(k) { noiseHit({ dur: .35, type: 'lowpass', f0: 900, f1: 120, q: .6, gain: .7 * k }); tone(70, .25, 'sine', .5 * k, 0, 40); },
   bonk() { tone(330, .25, 'square', .08, 0, 90); noiseHit({ dur: .3, type: 'lowpass', f0: 2000, f1: 200, gain: .5 }); tone(1320, .15, 'sine', .07, .05, 2200); },
   superOnion() { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, .16, 'square', .05, i * .06)); noiseHit({ dur: .6, type: 'highpass', f0: 3000, f1: 8000, gain: .15 }); }
@@ -3691,11 +3735,43 @@ function engTick(t) {
   }
 }
 const rnd = (a, b) => a + Math.random() * (b - a), rpan = () => rnd(-.85, .85);
+// ---- klaxons réalistes : avertisseur à deux notes (tierce majeure), son saturé et "cuivré" du pavillon ----
+let HORN_CURVE = null;
+function hornCurve() { if (!HORN_CURVE) { HORN_CURVE = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; HORN_CURVE[i] = Math.tanh(x * 3.2); } } return HORN_CURVE; }
+function hornOut(pan, gain, lp = 6000) {
+  const g = AC.createGain(); g.gain.value = gain; let n = g;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; n = n.connect(f);
+  if (AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = clampP(pan); n = n.connect(p); }
+  n.connect(master); return g;
+}
+// une note de klaxon : deux dents de scie, petite chute de hauteur à l'attaque, saturation, résonance du pavillon vers 2,4 kHz
+function hornNote(dest, f, dur, delay = 0, chord = [1, 1.26], g0 = .5) {
+  const t = AC.currentTime + delay, mix = AC.createGain(); mix.gain.value = .45 / chord.length;
+  const sh = AC.createWaveShaper(); sh.curve = hornCurve(); sh.oversample = '2x';
+  const pk = AC.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 2400; pk.Q.value = 1.1; pk.gain.value = 9;
+  const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 260;
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
+  const env = AC.createGain(); env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(g0, t + .012); env.gain.setValueAtTime(g0, t + dur); env.gain.linearRampToValueAtTime(0, t + dur + .045);
+  mix.connect(sh).connect(pk).connect(hp).connect(lp).connect(env).connect(dest);
+  for (const m of chord) {
+    const o = AC.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f * m * .93, t); o.frequency.exponentialRampToValueAtTime(f * m, t + .045); o.detune.value = (Math.random() - .5) * 8;
+    o.connect(mix); o.start(t); o.stop(t + dur + .08);
+  }
+}
+// motifs : "tuuut", "tut-tuuut", "tut tut tut" ; camion = trompe à air grave à 3 notes ; moto/scooter = petit klaxon aigu
+function honkV(kind, dest) {
+  const r = Math.random();
+  if (kind === 'truck') { const L = rnd(.7, 1.3); hornNote(dest, rnd(150, 170), L, 0, [1, 1.26, 1.5], .55); if (r < .4) hornNote(dest, rnd(150, 170), .5, L + .15, [1, 1.26, 1.5], .55); return; }
+  if (kind === 'moto' || kind === 'scooter') { const f = kind === 'scooter' ? rnd(820, 900) : rnd(560, 640); for (let i = 0, n = r < .5 ? 2 : 3; i < n; i++) hornNote(dest, f, .1, i * .17, [1], .4); return; }
+  const f = rnd(380, 460);
+  if (r < .4) hornNote(dest, f, rnd(.35, .8));
+  else if (r < .8) { hornNote(dest, f, .12); hornNote(dest, f, rnd(.35, .55), .2); }
+  else for (let i = 0; i < 3; i++) hornNote(dest, f, .11, i * .19);
+}
 function farHonk() {
-  const dest = ambOut(rpan(), 1700, rnd(.35, .6)), r = Math.random();
-  if (r < .18) { tn(dest, 175, .8, 'sawtooth', .08); tn(dest, 220, .8, 'sawtooth', .07); }
-  else if (r < .55) { const f = rnd(370, 470); tn(dest, f, .14, 'square', .07); tn(dest, f * 1.26, .14, 'square', .055); tn(dest, f, .3, 'square', .07, .2); tn(dest, f * 1.26, .3, 'square', .055, .2); }
-  else { const f = rnd(360, 480), L = rnd(.25, .7); tn(dest, f, L, 'square', .07); tn(dest, f * 1.26, L, 'square', .055); }
+  const r = Math.random();
+  honkV(r < .15 ? 'truck' : r < .25 ? 'moto' : 'car', hornOut(rpan(), rnd(.22, .38), rnd(1800, 2800)));
 }
 function ambEvent() {
   const r = Math.random();
@@ -4457,7 +4533,7 @@ const DBG = {
   setLane(l) { lane = l; },
   superNow() { nextSuper = dist; },
   skyNow() { BIRDS.next = 0; PLANE.next = 0; },
-  get AU() { return { AC, A, sfx, ambEvent, farHonk }; },
+  get AU() { return { AC, A, sfx, ambEvent, farHonk, makeBoom, playBoom, setAC: (c, m) => { AC = c; master = m; }, get master() { return master; } }; },
   get player() { return player; }, ragLow() { return rag ? ragLow() : 0; }, ragDbg() { ragLow(); return { flat: rag.flat, up: +(new T.Vector3(0, 1, 0).applyQuaternion(RAG.quaternion).y).toFixed(2), L: RAG_LL.map(v => +v.toFixed(2)), arms: PH.arms.map(a => [a.sg.rotation.x, a.sg.rotation.z, a.el.rotation.x].map(v => +v.toFixed(2))) }; }, get rag() { return rag; }, get RAGq() { return RAG; },
   zebraNow(d = 420) { for (let i = feats.length - 1; i >= 0; i--) if (feats[i].wz + WO < -d + 120 && !feats[i].asset) feats.splice(i, 1); featCursor = -WO - d + 40; zebraWz = -WO - d; genFeatures(); const f = feats.find(f => f.type === 'zebra'); return f && f.wz + WO; },
   zebra() { const f = feats.find(f => f.type === 'zebra'); return f && { z: Math.round(f.wz + WO), peds: f.peds && f.peds.map(q => q.st + ':' + q.x.toFixed(1)) }; },
@@ -4517,9 +4593,7 @@ renderer.domElement.addEventListener('pointermove', e => {
 for (const ev of ['pointerup', 'pointercancel']) renderer.domElement.addEventListener(ev, () => { sx = null; });
 $('go').addEventListener('click', start);
 $('shopM').addEventListener('click', () => openShop('menu'));
-// le changement d'anticrénelage impose de recréer le contexte WebGL : on recharge simplement la page (on est dans le menu)
-$('qBtn').textContent = '⚙ ' + QUAL[qual].label;
-$('qBtn').addEventListener('click', () => { const k = Object.keys(QUAL), nx = k[(k.indexOf(qual) + 1) % k.length]; store.set('brasseur70-q', nx); location.reload(); });
+
 $('shopO').addEventListener('click', () => openShop('over'));
 $('shopBack').addEventListener('click', closeShop);
 $('buyMult').addEventListener('click', () => buy('mult'));
