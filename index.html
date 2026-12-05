@@ -383,6 +383,11 @@ function saveProfile() { if (cur < 0) return; store.set('brasseur70-p' + cur, JS
 const CLOUD = 'https://brasseur70-13f46-default-rtdb.europe-west1.firebasedatabase.app/scores';
 let cloud = {}, cloudOk = null, pushT = 0;
 const ckey = n => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'x';
+// identifiant fixe de chaque emplacement (clé de la sauvegarde en ligne) : il ne change pas quand on renomme le joueur.
+// Les sauvegardes existantes gardent l'identifiant tiré de leur prénom d'origine.
+let pids = (() => { try { const a = JSON.parse(store.get('brasseur70-pids', 'null')); if (Array.isArray(a) && a.length === 10) return a.map((x, i) => typeof x === 'string' && x ? x.slice(0, 40) : (profiles[i] ? ckey(profiles[i]) : '')); } catch (e) {} return profiles.map(n => n ? ckey(n) : ''); })();
+const renamedAt = {};
+function newPid(n) { let k = ckey(n), j = 2; const base = k; while (pids.includes(k)) k = base + j++; return k; }
 function cfetch(url, opt = {}) { const ac = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ac && ac.abort(), 7000); return fetch(url, Object.assign({ cache: 'no-store' }, opt, ac ? { signal: ac.signal } : {})).finally(() => clearTimeout(to)); }
 const cnum = (v, max) => { v = +v; return isFinite(v) && v > 0 ? Math.min(max, Math.floor(v)) : 0; };
 function cleanRec(v) { if (!v || typeof v !== 'object' || typeof v.n !== 'string' || !v.n.trim()) return null; return { n: v.n.trim().slice(0, 14), b: cnum(v.b, 1e7), k: cnum(v.k, 1e7), m: cnum(v.m, 10), s: cnum(v.s, 8), p: v.p === true, t: cnum(v.t, 9e15) }; }
@@ -392,6 +397,9 @@ async function cloudPull() {
     const j = await r.json(), out = {};
     if (j && typeof j === 'object') for (const k of Object.keys(j)) { const v = cleanRec(j[k]); if (v) out[k] = v; }
     cloud = out; cloudOk = true;
+    // un joueur renommé sur un autre téléphone prend son nouveau nom ici aussi
+    let ch = false; pids.forEach((k, i) => { const r = k && cloud[k]; if (r && profiles[i] && r.n !== profiles[i] && r.t > (renamedAt[i] || 0)) { profiles[i] = r.n; ch = true; } });
+    if (ch) { saveProfiles(); if (cur >= 0 && !$('menu').hidden) showPlayer(); }
   } catch (e) { cloudOk = false; }
   if (cur >= 0 && mergeCloud(cur) && !$('menu').hidden) showPlayer();
   if (!$('who').hidden && $('whoNew').hidden) renderWho();
@@ -399,7 +407,7 @@ async function cloudPull() {
 }
 // fusionne la sauvegarde en ligne du prénom avec celle du téléphone (on garde le meilleur, les oignons de la plus récente)
 function mergeCloud(i) {
-  const r = cloud[ckey(profiles[i])]; if (!r) return false;
+  const r = cloud[pids[i]]; if (!r) return false;
   const d = profData(i), nb = Math.max(best, r.b), nm = Math.max(multLvl, r.m), ns = Math.max(shieldLvl, r.s), np = photoOwned || r.p, nk = r.t > d.t ? r.k : bank;
   if (nb === best && nm === multLvl && ns === shieldLvl && np === photoOwned && nk === bank) return false;
   best = nb; multLvl = nm; shieldLvl = ns; photoOwned = np; bank = nk;
@@ -410,11 +418,11 @@ function cloudPush() {
   if (cur < 0) return; clearTimeout(pushT);
   const i = cur; pushT = setTimeout(() => {
     const rec = { n: profiles[i], b: Math.floor(best), k: Math.floor(bank), m: multLvl, s: shieldLvl, p: photoOwned, t: Date.now() };
-    cloud[ckey(rec.n)] = rec;
-    cfetch(CLOUD + '/' + ckey(rec.n) + '.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec) }).then(r => { cloudOk = r.ok; }).catch(() => { cloudOk = false; });
+    const key = pids[i] || (pids[i] = newPid(rec.n)); cloud[key] = rec;
+    cfetch(CLOUD + '/' + encodeURIComponent(key) + '.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec) }).then(r => { cloudOk = r.ok; }).catch(() => { cloudOk = false; });
   }, 800);
 }
-function saveProfiles() { store.set('brasseur70-profiles', JSON.stringify(profiles)); }
+function saveProfiles() { store.set('brasseur70-profiles', JSON.stringify(profiles)); store.set('brasseur70-pids', JSON.stringify(pids)); }
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 const MULT_COST = [120, 200, 300, 450, 650, 900, 1200, 1550, 1950, 2400], SHIELD_COST = [250, 400, 600, 850, 1150, 1500, 1900, 2400];
 const multOf = l => 1 + l / 10, shieldOf = l => l ? l + 4 : 0; // bouclier de départ : 5 s au 1er niveau, +1 s par niveau, 12 s au max
@@ -4548,7 +4556,7 @@ function renderWho() {
     if (name) {
       const av = document.createElement('span'); av.className = 'av'; av.style.background = AVC[i]; av.textContent = name[0].toUpperCase();
       const t = document.createElement('span'); t.className = 'nm'; t.textContent = name;
-      const d = profData(i), sm = document.createElement('small'); const rb = Math.max(d.best, (cloud[ckey(name)] || {}).b || 0); sm.textContent = rb ? '🏆 ' + fmt(rb) : 'Jamais joué';
+      const d = profData(i), sm = document.createElement('small'); const rb = Math.max(d.best, (cloud[pids[i]] || {}).b || 0); sm.textContent = rb ? '🏆 ' + fmt(rb) : 'Jamais joué';
       t.appendChild(sm); b.append(av, t);
       b.addEventListener('click', () => pickProfile(i));
       const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'ed'; ed.textContent = '✎'; ed.setAttribute('aria-label', 'Renommer ' + name);
@@ -4570,18 +4578,18 @@ function closeAsk() { whoEdit = -1; $('whoNew').hidden = true; $('whoGrid').hidd
 $('whoNew').addEventListener('submit', e => {
   e.preventDefault(); const n = $('whoName').value.replace(/\s+/g, ' ').trim().slice(0, 14);
   if (!n) { $('whoName').focus(); return; }
-  const i = whoEdit; profiles[i] = n; saveProfiles(); closeAsk(); pickProfile(i);
+  const i = whoEdit; if (!profiles[i] || !pids[i]) pids[i] = newPid(n); profiles[i] = n; renamedAt[i] = Date.now(); if (cloud[pids[i]]) cloud[pids[i]].n = n; saveProfiles(); closeAsk(); pickProfile(i);
 });
 $('whoCancel').addEventListener('click', closeAsk);
 $('whoBtn').addEventListener('click', () => { $('menu').hidden = true; renderWho(); $('who').hidden = false; cloudPull(); });
 function renderBoard() {
   const L = $('boardList'); L.textContent = '';
-  const rows = Object.values(cloud).filter(r => r.b > 0);
+  const rows = Object.entries(cloud).filter(([, r]) => r.b > 0).map(([k, r]) => ({ k, n: r.n, b: r.b }));
   // ajoute les records de ce téléphone pas encore envoyés
-  profiles.forEach((n, i) => { if (!n) return; const d = profData(i), k = ckey(n); if (d.best > 0 && !(cloud[k] && cloud[k].b >= d.best)) { const ix = rows.findIndex(r => ckey(r.n) === k); if (ix >= 0) rows.splice(ix, 1); rows.push({ n, b: d.best }); } });
+  profiles.forEach((n, i) => { if (!n) return; const d = profData(i), k = pids[i]; if (d.best > 0 && !(cloud[k] && cloud[k].b >= d.best)) { const ix = rows.findIndex(r => r.k === k); if (ix >= 0) rows.splice(ix, 1); rows.push({ k, n, b: d.best }); } });
   rows.sort((a, b) => b.b - a.b);
   rows.slice(0, 30).forEach((r, ix) => {
-    const li = document.createElement('li'); if (cur >= 0 && ckey(r.n) === ckey(profiles[cur])) li.className = 'me';
+    const li = document.createElement('li'); if (cur >= 0 && r.k === pids[cur]) li.className = 'me';
     const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = ix < 3 ? ['🥇', '🥈', '🥉'][ix] : ix + 1;
     const bn = document.createElement('span'); bn.className = 'bn'; bn.textContent = r.n;
     const bs = document.createElement('span'); bs.className = 'bs'; bs.textContent = fmt(r.b);
