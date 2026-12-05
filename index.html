@@ -86,6 +86,14 @@ h2.hot{color:#ff6a3d}
 .collector{position:absolute;top:50px;right:-56px;width:260px;transform:rotate(40deg);text-align:center;padding:7px 0 5px;font:400 12.5px/1.1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.06em;color:#2a1608;background:linear-gradient(100deg,#b07a12 0%,#ffd23f 22%,#fff7cf 34%,#ffd23f 46%,#c68a14 70%,#ffe27a 100%);background-size:250% 100%;border-top:2px solid #2a1608;border-bottom:2px solid #2a1608;box-shadow:0 4px 12px rgba(0,0,0,.5);animation:collShine 2.6s linear infinite;text-shadow:0 1px 0 rgba(255,255,255,.6)}
 @keyframes collShine{from{background-position:100% 0}to{background-position:-150% 0}}
 @media (prefers-reduced-motion:reduce){.collector{animation:none}}
+.board{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:7px;max-height:calc(100svh - 260px);overflow-y:auto}
+.board li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.18);font:800 15px/1.1 Inter,system-ui,sans-serif}
+.board li.me{background:rgba(255,210,63,.25);border-color:#ffd23f}
+.board .rk{flex:none;width:30px;text-align:center;font:400 20px/1 "Luckiest Guy",Impact,sans-serif;color:var(--gold)}
+.board .bn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .bs{flex:none;font-variant-numeric:tabular-nums}
+.boardSt{font:600 12.5px Inter,system-ui,sans-serif;opacity:.8;text-align:center;margin:0 0 4px}
+#boardBtn{margin-top:10px}
 .qrow{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 0 4px}.qrow .qbtn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .whoGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 4px}
 .whoS{position:relative}
@@ -102,6 +110,7 @@ h2.hot{color:#ff6a3d}
 #whoNew label{font:800 14px Inter,system-ui,sans-serif;text-align:center}
 #whoName{font:800 20px Inter,system-ui,sans-serif;text-align:center;padding:12px;border-radius:14px;border:3px solid #2a1608;background:#fff;color:#2a1608;outline:none}
 #whoName:focus{box-shadow:0 0 0 4px #ffd23f}
+@media (max-width:370px){.whoGrid{gap:8px}.who{gap:6px;padding:7px 6px;font-size:14px}.who .av{width:26px;height:26px;font-size:15px;border-width:2px}.who small{font-size:10.5px}.whoS .ed{width:24px;height:24px;font-size:11px;top:-6px;right:-4px}}
 .qbtn{display:block;margin:0 0 4px;font:800 12.5px/1 Inter,system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.35);border-radius:999px;padding:7px 14px;cursor:pointer}.qbtn:active{transform:scale(.96)}
 .tips span{display:inline-flex;align-items:center;gap:6px;font:700 12.5px/1 Inter,system-ui,sans-serif;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 10px}
 .score{font:400 clamp(50px,14vw,68px)/1 "Luckiest Guy",Impact,sans-serif;margin:2px auto 12px;white-space:nowrap;color:#fff;text-shadow:0 4px 0 var(--line),0 0 24px rgba(255,210,63,.55)}
@@ -168,12 +177,22 @@ h2.hot{color:#ff6a3d}
   <div class="card whoCard">
     <h2>Qui joue ?</h2>
     <div class="whoGrid" id="whoGrid"></div>
+    <button class="play alt" id="boardBtn" type="button">🏆 Classement</button>
     <form id="whoNew" hidden autocomplete="off">
       <label for="whoName" id="whoLbl">Ton prénom</label>
       <input id="whoName" maxlength="14" placeholder="Ton prénom" enterkeyhint="done">
       <button class="play main" type="submit">C'est moi !</button>
       <button class="play alt" type="button" id="whoCancel">Annuler</button>
     </form>
+  </div>
+</div>
+
+<div class="ov" id="board" hidden>
+  <div class="card">
+    <h2>Classement</h2>
+    <ol class="board" id="boardList"></ol>
+    <p class="boardSt" id="boardSt"></p>
+    <button class="play" id="boardBack" type="button">Retour</button>
   </div>
 </div>
 
@@ -358,8 +377,43 @@ let muted = store.get('brasseur70-mute', '0') === '1';
 const PROFILE_DEFAULT = ['Maxime', 'Aymeric', 'Romane', 'Louis', 'Luka', '', '', '', '', ''];
 let profiles = (() => { try { const a = JSON.parse(store.get('brasseur70-profiles', 'null')); if (Array.isArray(a) && a.length === 10) return a.map(x => typeof x === 'string' ? x.slice(0, 14) : ''); } catch (e) {} return PROFILE_DEFAULT.slice(); })();
 let cur = -1, best = 0, bank = 0, multLvl = 0, shieldLvl = 0, photoOwned = false;
-function profData(i) { try { const d = JSON.parse(store.get('brasseur70-p' + i, '{}')) || {}; return { best: +d.best || 0, bank: +d.bank || 0, mult: Math.min(10, +d.mult || 0), shield: Math.min(SHIELD_COST.length, +d.shield || 0), photo: !!d.photo }; } catch (e) { return { best: 0, bank: 0, mult: 0, shield: 0, photo: false }; } }
-function saveProfile() { if (cur < 0) return; store.set('brasseur70-p' + cur, JSON.stringify({ best, bank, mult: multLvl, shield: shieldLvl, photo: photoOwned })); }
+function profData(i) { try { const d = JSON.parse(store.get('brasseur70-p' + i, '{}')) || {}; return { best: +d.best || 0, bank: +d.bank || 0, mult: Math.min(10, +d.mult || 0), shield: Math.min(SHIELD_COST.length, +d.shield || 0), photo: !!d.photo, t: +d.t || 0 }; } catch (e) { return { best: 0, bank: 0, mult: 0, shield: 0, photo: false, t: 0 }; } }
+function saveProfile() { if (cur < 0) return; store.set('brasseur70-p' + cur, JSON.stringify({ best, bank, mult: multLvl, shield: shieldLvl, photo: photoOwned, t: Date.now() })); cloudPush(); }
+// ---- sauvegarde en ligne (Firebase Realtime Database, API REST) : un enregistrement par prénom, partagé entre tous les téléphones ----
+const CLOUD = 'https://brasseur70-13f46-default-rtdb.europe-west1.firebasedatabase.app/scores';
+let cloud = {}, cloudOk = null, pushT = 0;
+const ckey = n => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'x';
+function cfetch(url, opt = {}) { const ac = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ac && ac.abort(), 7000); return fetch(url, Object.assign({ cache: 'no-store' }, opt, ac ? { signal: ac.signal } : {})).finally(() => clearTimeout(to)); }
+const cnum = (v, max) => { v = +v; return isFinite(v) && v > 0 ? Math.min(max, Math.floor(v)) : 0; };
+function cleanRec(v) { if (!v || typeof v !== 'object' || typeof v.n !== 'string' || !v.n.trim()) return null; return { n: v.n.trim().slice(0, 14), b: cnum(v.b, 1e7), k: cnum(v.k, 1e7), m: cnum(v.m, 10), s: cnum(v.s, 8), p: v.p === true, t: cnum(v.t, 9e15) }; }
+async function cloudPull() {
+  try {
+    const r = await cfetch(CLOUD + '.json'); if (!r.ok) throw 0;
+    const j = await r.json(), out = {};
+    if (j && typeof j === 'object') for (const k of Object.keys(j)) { const v = cleanRec(j[k]); if (v) out[k] = v; }
+    cloud = out; cloudOk = true;
+  } catch (e) { cloudOk = false; }
+  if (cur >= 0 && mergeCloud(cur) && !$('menu').hidden) showPlayer();
+  if (!$('who').hidden && $('whoNew').hidden) renderWho();
+  if (!$('board').hidden) renderBoard();
+}
+// fusionne la sauvegarde en ligne du prénom avec celle du téléphone (on garde le meilleur, les oignons de la plus récente)
+function mergeCloud(i) {
+  const r = cloud[ckey(profiles[i])]; if (!r) return false;
+  const d = profData(i), nb = Math.max(best, r.b), nm = Math.max(multLvl, r.m), ns = Math.max(shieldLvl, r.s), np = photoOwned || r.p, nk = r.t > d.t ? r.k : bank;
+  if (nb === best && nm === multLvl && ns === shieldLvl && np === photoOwned && nk === bank) return false;
+  best = nb; multLvl = nm; shieldLvl = ns; photoOwned = np; bank = nk;
+  store.set('brasseur70-p' + i, JSON.stringify({ best, bank, mult: multLvl, shield: shieldLvl, photo: photoOwned, t: Math.max(d.t, r.t) }));
+  return true;
+}
+function cloudPush() {
+  if (cur < 0) return; clearTimeout(pushT);
+  const i = cur; pushT = setTimeout(() => {
+    const rec = { n: profiles[i], b: Math.floor(best), k: Math.floor(bank), m: multLvl, s: shieldLvl, p: photoOwned, t: Date.now() };
+    cloud[ckey(rec.n)] = rec;
+    cfetch(CLOUD + '/' + ckey(rec.n) + '.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec) }).then(r => { cloudOk = r.ok; }).catch(() => { cloudOk = false; });
+  }, 800);
+}
 function saveProfiles() { store.set('brasseur70-profiles', JSON.stringify(profiles)); }
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 const MULT_COST = [120, 200, 300, 450, 650, 900, 1200, 1550, 1950, 2400], SHIELD_COST = [250, 400, 600, 850, 1150, 1500, 1900, 2400];
@@ -4483,7 +4537,7 @@ function showPlayer() {
 }
 function pickProfile(i) {
   const d = profData(i); cur = i; best = d.best; bank = d.bank; multLvl = d.mult; shieldLvl = d.shield; photoOwned = d.photo;
-  store.set('brasseur70-cur', i); showPlayer();
+  mergeCloud(i); store.set('brasseur70-cur', i); showPlayer(); cloudPush();
   $('who').hidden = true; $('menu').hidden = false; $('go').focus({ preventScroll: true });
 }
 function renderWho() {
@@ -4494,7 +4548,7 @@ function renderWho() {
     if (name) {
       const av = document.createElement('span'); av.className = 'av'; av.style.background = AVC[i]; av.textContent = name[0].toUpperCase();
       const t = document.createElement('span'); t.className = 'nm'; t.textContent = name;
-      const d = profData(i), sm = document.createElement('small'); sm.textContent = d.best ? '🏆 ' + fmt(d.best) : 'Jamais joué';
+      const d = profData(i), sm = document.createElement('small'); const rb = Math.max(d.best, (cloud[ckey(name)] || {}).b || 0); sm.textContent = rb ? '🏆 ' + fmt(rb) : 'Jamais joué';
       t.appendChild(sm); b.append(av, t);
       b.addEventListener('click', () => pickProfile(i));
       const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'ed'; ed.textContent = '✎'; ed.setAttribute('aria-label', 'Renommer ' + name);
@@ -4519,8 +4573,26 @@ $('whoNew').addEventListener('submit', e => {
   const i = whoEdit; profiles[i] = n; saveProfiles(); closeAsk(); pickProfile(i);
 });
 $('whoCancel').addEventListener('click', closeAsk);
-$('whoBtn').addEventListener('click', () => { $('menu').hidden = true; renderWho(); $('who').hidden = false; });
+$('whoBtn').addEventListener('click', () => { $('menu').hidden = true; renderWho(); $('who').hidden = false; cloudPull(); });
+function renderBoard() {
+  const L = $('boardList'); L.textContent = '';
+  const rows = Object.values(cloud).filter(r => r.b > 0);
+  // ajoute les records de ce téléphone pas encore envoyés
+  profiles.forEach((n, i) => { if (!n) return; const d = profData(i), k = ckey(n); if (d.best > 0 && !(cloud[k] && cloud[k].b >= d.best)) { const ix = rows.findIndex(r => ckey(r.n) === k); if (ix >= 0) rows.splice(ix, 1); rows.push({ n, b: d.best }); } });
+  rows.sort((a, b) => b.b - a.b);
+  rows.slice(0, 30).forEach((r, ix) => {
+    const li = document.createElement('li'); if (cur >= 0 && ckey(r.n) === ckey(profiles[cur])) li.className = 'me';
+    const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = ix < 3 ? ['🥇', '🥈', '🥉'][ix] : ix + 1;
+    const bn = document.createElement('span'); bn.className = 'bn'; bn.textContent = r.n;
+    const bs = document.createElement('span'); bs.className = 'bs'; bs.textContent = fmt(r.b);
+    li.append(rk, bn, bs); L.appendChild(li);
+  });
+  $('boardSt').textContent = cloudOk === false ? 'Hors ligne : seuls les records de ce téléphone sont affichés.' : cloudOk === null ? 'Chargement du classement…' : rows.length ? 'Records de tout le monde, sur tous les téléphones.' : 'Personne n\'a encore de record. À toi de jouer !';
+}
+$('boardBtn').addEventListener('click', () => { $('who').hidden = true; renderBoard(); $('board').hidden = false; cloudPull(); });
+$('boardBack').addEventListener('click', () => { $('board').hidden = true; renderWho(); $('who').hidden = false; });
 renderWho();
+cloudPull();
 if (location.hash === '#dbg') pickProfile(+store.get('brasseur70-cur', 0) || 0);
 resize();
 // préchauffage : on affiche une fois TOUT ce qui existe (ronds-points, chantiers, explosions, méga oignon, véhicules rares...)
