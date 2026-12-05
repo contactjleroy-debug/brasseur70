@@ -2289,8 +2289,9 @@ function makeRider() {
     // articulations hanche + genou (pose identique en roulant, utilisées par le ragdoll)
     const hipG = new T.Group(); hipG.position.set(...hip); pitch.add(hipG);
     const knG = new T.Group(); knG.position.set(...rel(kn, hip)); hipG.add(knG);
-    legs.push({ hipG, knG, s });
-    const shoe = new T.Group(); shoe.position.set(s * .178 - kn[0], -kn[1], -.01 - kn[2]); knG.add(shoe);
+    const ankG = new T.Group(); ankG.position.set(...rel(ank, kn)); knG.add(ankG);
+    legs.push({ hipG, knG, ankG, s });
+    const shoe = new T.Group(); shoe.position.set(s * .178 - ank[0], -ank[1], -.01 - ank[2]); ankG.add(shoe);
     mesh(soleG, M.sole, shoe); box(M.outsole, shoe, 0, .003, -.02, .098, .006, .286);
     mesh(upG, M.shoe, shoe); mesh(toeG, M.toe, shoe); mesh(stG, M.accent, shoe);
     box(M.accent, shoe, 0, .118, .137, .03, .045, .012);
@@ -2299,7 +2300,7 @@ function makeRider() {
     box(M.liner, shoe, 0, .136, .075, .055, .01, .06);
     // chaussette + jean
     const ankK = rel(ank, kn), K0 = [0, 0, 0], hipK = rel(hip, kn), knH = rel(kn, hip), H0 = [0, 0, 0];
-    limb(rel([s * .177, .09, .045], kn), ankK, .042, .044, M.sock, knG);
+    limb(rel([s * .177, .09, .045], ank), [0, 0, 0], .042, .044, M.sock, ankG);
     limb(ankK, K0, .052, .059, M.denim, knG);
     limb(knH, H0, .065, .085, M.denim, hipG);
     band(ankK, K0, .04, .059, .045, M.cuff, knG);
@@ -2315,13 +2316,19 @@ function makeRider() {
   }
   // bassin + veste softshell
   ball(M.denim, pitch, 0, .985, 0, .19, .13, .13);
-  const torso = mesh(new T.LatheGeometry(tp, 36, Math.PI, Math.PI * 2), M.jacket, pitch); torso.scale.set(1, 1, .68);
+  // veste en deux parties (bas du dos / buste) pour que la colonne puisse se plier
+  const WY = 1.12, tpLo = tp.filter(v => v.y <= 1.16).concat([new T.Vector2(.176, 1.2)]), tpUp = [new T.Vector2(.172, 1.08)].concat(tp.filter(v => v.y >= 1.15));
+  mesh(new T.LatheGeometry(tpLo, 36, Math.PI, Math.PI * 2), M.jacket, pitch).scale.set(1, 1, .68);
   for (const s of [-1, 1]) ball(M.hem, pitch, s * .07, .995, .118, .009, .016, .009, 10);
+  const iChest = pitch.children.length;
+  mesh(new T.LatheGeometry(tpUp, 36, Math.PI, Math.PI * 2), M.jacket, pitch).scale.set(1, 1, .68);
+  ball(M.jacket, pitch, 0, WY + .01, 0, .172, .085, .118, 20);
   const col = mesh(new T.CylinderGeometry(.088, .099, .075, 24), M.dark, pitch, 0, 1.6, 0); col.scale.z = .86;
   box(M.chrome, pitch, 0, 1.585, -.087, .012, .02, .006);
   const hoodG = new T.TorusGeometry(.098, .021, 10, 22, Math.PI * .8); hoodG.rotateZ(Math.PI * .1); hoodG.rotateX(Math.PI / 2);
   const hood = mesh(hoodG, M.red, pitch, 0, 1.555, .035); hood.scale.set(1.1, .65, 1.05);
   const hood2 = mesh(new T.TorusGeometry(.09, .014, 8, 22, Math.PI * .8).rotateZ(Math.PI * .1).rotateX(Math.PI / 2), M.dark, pitch, 0, 1.575, .035); hood2.scale.set(1.08, 1, 1);
+  const iHead = pitch.children.length;
   mesh(new T.CylinderGeometry(.062, .067, .1, 18), M.gaiter, pitch, 0, 1.625, 0);
   // casque intégral
   const HY = 1.72;
@@ -2336,6 +2343,7 @@ function makeRider() {
   const spS = new T.Shape(); spS.moveTo(0, 0); spS.lineTo(.03, .008); spS.lineTo(.036, .024); spS.lineTo(.0, .026); spS.lineTo(0, 0);
   const sp = mesh(extrude(spS, .1, .005), M.helmTrim, pitch, 0, HY + .03, .148); sp.rotation.x = -.35;
   const nrG = new T.TorusGeometry(.098, .014, 10, 26); nrG.rotateX(Math.PI / 2); mesh(nrG, M.liner, pitch, 0, HY - .148, 0).scale.z = 1.1;
+  const iPack = pitch.children.length;
   // sac à dos
   const bpS = new T.Shape(); bpS.moveTo(0, .02); bpS.lineTo(0, .34); bpS.quadraticCurveTo(0, .37, .03, .37); bpS.lineTo(.075, .36); bpS.quadraticCurveTo(.098, .355, .1, .33); bpS.lineTo(.11, .06); bpS.quadraticCurveTo(.112, 0, .075, 0); bpS.lineTo(.02, 0); bpS.quadraticCurveTo(0, 0, 0, .02);
   mesh(extrude(bpS, .27, .022), M.pack, pitch, 0, 1.12, .112);
@@ -2370,8 +2378,15 @@ function makeRider() {
     sg.rotation.set(.2, 0, s * .28); el.rotation.x = .6;
     arms.push({ sg, el, s });
   }
+  // colonne (taille) et cou : le buste, la tête, le sac et les bras deviennent articulés
+  root.updateMatrixWorld(true);
+  const kids = pitch.children.slice();
+  const chest = new T.Group(); chest.position.set(0, WY, 0); pitch.add(chest);
+  const neck = new T.Group(); neck.position.set(0, 1.6 - WY, 0); chest.add(neck);
+  root.updateMatrixWorld(true);
+  kids.forEach((o, i) => { if (i >= iHead && i < iPack) neck.attach(o); else if (i >= iChest) chest.attach(o); });
   const blob = new T.Mesh(new T.PlaneGeometry(1.1, 1.1), MAT.shadow); blob.rotation.x = -Math.PI / 2; blob.position.y = .03; root.add(blob);
-  root.userData = { half: .36, hw: .42, wheels: [wheel], body: lean, wr: WR, pitch, arms, legs, rider };
+  root.userData = { half: .36, hw: .42, wheels: [wheel], body: lean, wr: WR, pitch, arms, legs, rider, chest, neck };
   return root;
 }
 const player = makeRider();
@@ -2434,17 +2449,28 @@ function launchRider(v0, dir) {
   const k = Math.min(1, Math.max(0, (v0 - 20) / 60));
   rag = { uF: 5 + Math.min(v0, 160) * .14, vy: 4.4 + Math.min(v0, 160) * .04, vx: dir * (.3 + Math.random() * 1.1),
     w: new T.Vector3(-(4 + k * 9 + Math.random() * 2), (Math.random() - .5) * 4 * (1 + k), dir * (1.5 + Math.random() * 3 + k * 4)),
-    t: 0, hits: 0, rest: 0, k, ground: 0, pose: Math.random(), lim: PH.legs.map(() => ({ h: 0, n: 0 })) };
+    t: 0, hits: 0, rest: 0, k, ground: 0, pose: Math.random(), lim: PH.legs.map(() => ({ h: 0, n: 0 })), J: {}, fold: [1, 1, 1, 1, 1, 1], side: Math.random() < .5 ? -1 : 1 };
+  ragKick(1.2 + k); rag.J.nx.v = -9 - k * 6; rag.J.cx.v = 5; // éjection : la tête part en arrière, le buste se plie
   ragShadow.visible = true;
 }
 function restoreRider() {
   if (!rag && PH.rider.parent === PH.body) return;
   const R = PH.rider; PH.body.add(R); R.position.set(0, .185, 0); R.rotation.set(0, 0, 0);
   for (const a of PH.arms) { a.sg.rotation.set(.2, 0, a.s * .28); a.el.rotation.x = .6; }
-  for (const l of PH.legs) { l.hipG.rotation.set(0, 0, 0); l.knG.rotation.set(0, 0, 0); }
+  for (const l of PH.legs) { l.hipG.rotation.set(0, 0, 0); l.knG.rotation.set(0, 0, 0); l.ankG.rotation.set(0, 0, 0); }
+  PH.chest.rotation.set(0, 0, 0); PH.neck.rotation.set(0, 0, 0);
   rag = null; ragShadow.visible = false;
 }
 const _up = new T.Vector3();
+// articulations du ragdoll : chaque angle suit sa cible avec un ressort amorti (butées anatomiques), les chocs le font fouetter
+const RJ_KEYS = ['cx', 'cy', 'cz', 'nx', 'ny', 'nz', 'a0x', 'a0z', 'a0y', 'e0', 'a1x', 'a1z', 'a1y', 'e1', 'h0x', 'h0z', 'k0', 'f0', 'h1x', 'h1z', 'k1', 'f1'];
+function ragKick(f) { const J = rag.J; for (const key of RJ_KEYS) { const s = J[key] || (J[key] = { v: 0 }); s.v += (Math.random() - .5) * f * (key[0] === 'n' ? 14 : key[0] === 'c' ? 7 : 18); } }
+function jSpr(key, rot, ax, tgt, k, c, h, lo, hi) {
+  const s = rag.J[key] || (rag.J[key] = { v: 0 }); let a = rot[ax];
+  s.v += (k * (tgt - a) - c * s.v) * h; a += s.v * h;
+  if (a < lo) { a = lo; if (s.v < 0) s.v *= -.25; } else if (a > hi) { a = hi; if (s.v > 0) s.v *= -.25; }
+  rot[ax] = a;
+}
 // point le plus bas du corps (y monde - rayon)
 function ragLow(limbs = true) {
   RAG.updateMatrixWorld(true);
@@ -2479,7 +2505,7 @@ function updRag(dt) {
         // couple de l'impact: un choc décentré fait basculer le corps
         _bx.set(_cp.x - P.x, 0 - P.y, _cp.z - P.z); _cx.set(0, J, Math.min(r.uF, 30) * .25); _ax.crossVectors(_bx, _cx);
         r.w.multiplyScalar(.45).addScaledVector(_ax, .55); if (r.w.length() > 14) r.w.setLength(14);
-        burst(P.x, .25, P.z, 22 + (r.k * 20 | 0), 0xb59a78, 2.5 + r.k * 2); sfx.thud(Math.min(1, -r.vy / 5 + .3)); shake = reduce ? 0 : Math.max(shake, .25 + r.k * .25);
+        ragKick(Math.min(1.6, J / 6)); burst(P.x, .25, P.z, 22 + (r.k * 20 | 0), 0xb59a78, 2.5 + r.k * 2); sfx.thud(Math.min(1, -r.vy / 5 + .3)); shake = reduce ? 0 : Math.max(shake, .25 + r.k * .25);
       } else if (r.vy < 0) r.vy = 0;
       r.ground = .12;
     } else r.ground -= h;
@@ -2494,7 +2520,7 @@ function updRag(dt) {
         _bx.normalize(); _ax.crossVectors(_up, _bx).normalize();
         r.w.addScaledVector(_ax, (7 + 26 * hz) * h); r.w.multiplyScalar(Math.max(0, 1 - 1.2 * h)); r.flat = false;
       } else {
-        if (!r.flat) { r.flat = true; const wl = r.w.length(); if (wl > 2.5) { sfx.thud(Math.min(.8, wl / 10)); burst(P.x, .15, P.z, 10, 0xb59a78, 1.6); } r.w.multiplyScalar(.3); }
+        if (!r.flat) { r.flat = true; const wl = r.w.length(); ragKick(Math.min(1, wl / 8)); if (wl > 2.5) { sfx.thud(Math.min(.8, wl / 10)); burst(P.x, .15, P.z, 10, 0xb59a78, 1.6); } r.w.multiplyScalar(.3); }
         r.w.multiplyScalar(Math.max(0, 1 - 6 * h));
       }
       // couché progressivement: axe du corps à l'horizontale, dos ou ventre au sol
@@ -2508,31 +2534,47 @@ function updRag(dt) {
       if (r.uF + speed < .5) r.rest += h;
     }
   }
-  // membres: battent en l'air, se relâchent au sol à plat (en étoile, dans le plan du corps couché)
-  const fl = r.flat ? 0 : r.ground > 0 ? .45 : 1, kL = Math.min(1, dt * (r.flat ? 6 : 10));
-  for (const a of PH.arms) {
-    const ph = r.t * (14 + a.s * 3), rz = a.s * (.7 + (a.s > 0 ? r.pose : 1 - r.pose) * 1.1);
-    a.sg.rotation.x += (fl * (.2 + Math.sin(ph) * 1.6) + (1 - fl) * .05 - a.sg.rotation.x) * kL;
-    a.sg.rotation.z += (fl * a.s * (.5 + .6 + .5 * Math.sin(ph * 1.3)) + (1 - fl) * rz - a.sg.rotation.z) * kL;
-    a.el.rotation.x += (fl * (.6 + Math.sin(ph * 1.7) * .9) + (1 - fl) * .25 - a.el.rotation.x) * kL;
+  // membres et colonne : moulinets et ruades en l'air, corps qui fouette aux impacts, puis complètement mou au sol
+  const fl = r.flat ? 0 : r.ground > 0 ? .45 : 1, t = r.t, pz = r.pose, sd = r.side;
+  const K = r.flat ? 22 : 70 - (1 - fl) * 30, C = r.flat ? 6.5 : 9, F = r.fold;
+  const mix = (air, gnd) => fl * air + (1 - fl) * gnd;
+  const sub2 = dt > 1 / 45 ? 2 : 1, h2 = dt / sub2;
+  for (let it = 0; it < sub2; it++) {
+    const C0 = PH.chest.rotation, N0 = PH.neck.rotation;
+    jSpr('cx', C0, 'x', F[4] * mix(-.15 + Math.sin(t * 5.3) * .45, .08 * (pz - .5)), K, C, h2, -.75, .6);
+    jSpr('cy', C0, 'y', F[4] * mix(Math.sin(t * 4.1) * .4, sd * .18), K, C, h2, -.55, .55);
+    jSpr('cz', C0, 'z', F[4] * mix(Math.sin(t * 3.6 + 1) * .3, -sd * .08), K, C, h2, -.4, .4);
+    jSpr('nx', N0, 'x', F[5] * mix(Math.sin(t * 6.2 + 2) * .35, .05), K * .8, C * .7, h2, -.8, .6);
+    jSpr('ny', N0, 'y', F[5] * mix(Math.sin(t * 3.1) * .5, sd * .75), K * .8, C * .7, h2, -.95, .95);
+    jSpr('nz', N0, 'z', F[5] * mix(Math.sin(t * 5.1) * .3, sd * .15), K * .8, C * .7, h2, -.5, .5);
+    PH.arms.forEach((a, i) => {
+      const ph = t * (13 + a.s * 3) + i * 1.7, f = F[i], rz = a.s * (.7 + (a.s > 0 ? pz : 1 - pz) * 1.2);
+      jSpr('a' + i + 'x', a.sg.rotation, 'x', f * mix(.3 + Math.sin(ph) * 2.1, .05 + (i ? pz : 1 - pz) * .5), K, C, h2, -1.6, 3);
+      jSpr('a' + i + 'z', a.sg.rotation, 'z', f * mix(a.s * (1.1 + .7 * Math.sin(ph * 1.3)), rz), K, C, h2, a.s > 0 ? -.3 : -2.8, a.s > 0 ? 2.8 : .3);
+      jSpr('a' + i + 'y', a.sg.rotation, 'y', f * mix(Math.sin(ph * .9) * .6, a.s * .2), K, C, h2, -1.2, 1.2);
+      jSpr('e' + i, a.el.rotation, 'x', f * mix(1 + Math.sin(ph * 1.7) * .9, .3 + (i ? 1 - pz : pz) * .9), K, C, h2, 0, 2.4);
+    });
+    PH.legs.forEach((l, i) => {
+      const ph = t * (10 + i * 2.3) + i * 2.6, f = F[2 + i];
+      jSpr('h' + i + 'x', l.hipG.rotation, 'x', f * mix(.45 + Math.sin(ph) * 1, (i ? pz : 1 - pz) * .35), K, C, h2, -.7, 2);
+      jSpr('h' + i + 'z', l.hipG.rotation, 'z', f * l.s * mix(.3 + .2 * Math.sin(ph * .7), .12 + (i ? pz : 1 - pz) * .3), K, C, h2, l.s > 0 ? -.3 : -.9, l.s > 0 ? .9 : .3);
+      jSpr('k' + i, l.knG.rotation, 'x', f * mix(-(.8 + Math.sin(ph + 1.2) * .7), -(.1 + (i ? 1 - pz : pz) * .6)), K, C, h2, -2.4, 0);
+      jSpr('f' + i, l.ankG.rotation, 'x', mix(Math.sin(ph * 1.5) * .45, .35), K, C, h2, -.7, .8);
+    });
   }
-  PH.legs.forEach((l, i) => {
-    const ph = r.t * (11 + i * 2.3) + i * 2;
-    l.hipG.rotation.x += (fl * (-.5 + Math.sin(ph) * .8) - l.hipG.rotation.x) * kL;
-    l.hipG.rotation.z += (l.s * (fl * .25 + (1 - fl) * (.12 + (i ? r.pose : 1 - r.pose) * .25)) - l.hipG.rotation.z) * kL;
-    l.knG.rotation.x += (Math.max(0, fl * (.6 + Math.sin(ph + 1) * .5) + (1 - fl) * .12) - l.knG.rotation.x) * kL;
-  });
   if (r.flat) {
-    // couché: un membre qui passerait sous le sol se replie au lieu de soulever le corps
+    // couché: un membre qui passerait sous le sol se replie (et reste replié) au lieu de soulever le corps
     for (let it = 0; it < 8; it++) {
       ragLow(false); let any = false;
       for (let j = 0; j < 4; j++) if (RAG_LL[j] < -.005) {
-        any = true; const o = j < 2 ? PH.arms[j] : PH.legs[j - 2], k = .35;
+        any = true; const o = j < 2 ? PH.arms[j] : PH.legs[j - 2], k = .35; F[j] *= .8;
         if (j < 2) { o.sg.rotation.x *= 1 - k; o.el.rotation.x *= 1 - k; o.sg.rotation.z += (o.s * .12 - o.sg.rotation.z) * k; }
         else { o.hipG.rotation.x *= 1 - k; o.knG.rotation.x *= 1 - k; o.hipG.rotation.z *= 1 - k; }
       }
       if (!any) break;
     }
+    // gravité sur les membres mous : un bras ou une jambe resté en l'air retombe doucement contre le corps
+    for (let j = 0; j < 4; j++) if (RAG_LL[j] > .08) F[j] = Math.max(0, F[j] - dt * 2.6 * Math.min(1, (RAG_LL[j] - .05) * 6));
     const lo = ragLow(true); if (lo < 0) P.y -= lo; // membres repliés: au plus quelques cm
   } else { const lo = ragLow(true); if (lo < 0) P.y -= lo; }
   const gy = Math.max(0, P.y - .3);
@@ -4448,9 +4490,26 @@ function update(dt) {
     const accN = (speed - (PH.sp0 === undefined ? speed : PH.sp0)) / Math.max(dt, 1e-4); PH.sp0 = speed;
     PH.acc = (PH.acc || 0) + (Math.max(-40, Math.min(40, accN)) - (PH.acc || 0)) * Math.min(1, dt * 4);
     const lf = Math.max(-.12, Math.min(.26, PH.acc * .011)); // penché en avant pour accélérer, en arrière pour freiner
-    PH.pitch.rotation.x = -(.05 + sfp * .08 + lf + (boost - 1) * .2);
-    PH.pitch.position.y = Math.sin(clock * 9) * .006;
-    for (const a of PH.arms) a.sg.rotation.z = a.s * (.28 + Math.abs(lat) * .6);
+    PH.pitch.rotation.x = -(.04 + sfp * .06 + lf * .7 + (boost - 1) * .14);
+    // pilote vivant : jambes qui amortissent, buste qui compense, tête qui regarde où il va, bras qui équilibrent
+    const roll = PH.body.rotation.z, al = Math.abs(lat), tt = clock;
+    PH.bump = Math.max(0, (PH.bump || 0) - dt * 3); if (Math.random() < dt * (.6 + sfp * 1.5)) PH.bump = .4 + Math.random() * .6;
+    const cr = .1 + sfp * .12 + al * .2 + Math.max(0, lf) * .4 + Math.sin(tt * 9) * .015 + Math.sin(PH.bump * 9) * PH.bump * .05;
+    PH.pitch.position.y = -.8 * (1 - Math.cos(cr));
+    PH.legs.forEach(l => { const c2 = cr + l.s * lat * .08; l.hipG.rotation.x = c2; l.knG.rotation.x = -2 * c2; l.ankG.rotation.x = c2; l.hipG.rotation.z = 0; });
+    PH.chest.rotation.x = -(sfp * .08 + lf * .5 + (boost - 1) * .1) + Math.sin(tt * 1.6) * .015 + cr * .25;
+    PH.chest.rotation.z = -roll * .45 + lat * .12 + Math.sin(tt * 1.1) * .02;
+    PH.chest.rotation.y = -lat * .22 + Math.sin(tt * .7) * .04;
+    PH.neck.rotation.z = -roll * .4 - PH.chest.rotation.z * .5;
+    PH.neck.rotation.x = -PH.pitch.rotation.x * .7 - PH.chest.rotation.x * .8 + Math.sin(tt * 2.3) * .02;
+    PH.neck.rotation.y = -lat * .45 - PH.chest.rotation.y * .4 + Math.sin(tt * .45) * .12;
+    for (const a of PH.arms) {
+      const out = Math.max(0, -a.s * lat); // le bras du côté opposé au virage se lève pour garder l'équilibre
+      a.sg.rotation.z = a.s * (.26 + out * .85 + al * .2 + Math.sin(tt * 2.2 + a.s) * .04);
+      a.sg.rotation.x = .2 + lf * .9 + Math.sin(tt * 1.9 + a.s * 1.3) * .06 - out * .25;
+      a.sg.rotation.y = a.s * out * .3;
+      a.el.rotation.x = .6 + al * .4 + out * .3 + Math.sin(tt * 2.6 + a.s) * .05;
+    }
   }
   if (playing) {
     const X0 = player.position.x;
